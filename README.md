@@ -42,6 +42,26 @@ page's metadata (schema.org Product data, Open Graph tags). By default only empt
 so anything typed by hand is kept. Prices come in the shop's currency for that link (an en-GB link gives £).
 Some shops block automated requests (they show up as `HTTP 403/429`); paste the image URL by hand for those.
 
+### Cartoon pictures for presents without one
+
+```
+pnpm sheets:enrich --generate            # also draw pictures for presents still without an image
+pnpm sheets:enrich --generate --dry-run  # show what it would draw (asks the LLM, draws nothing)
+pnpm sheets:enrich --redraw              # redraw every generated picture (e.g. after changing the prompt)
+```
+
+Presents left without an image (no link, or the shop blocked us) get a cartoon drawn by
+[fal.ai](https://fal.ai) (Recraft V3, about $0.04 each), stored in Vercel Blob and written into the `image` cell.
+The site marks them "✨ illustration". Needs `FAL_KEY` and `BLOB_READ_WRITE_TOKEN` in `.env.local`.
+
+- Generated pictures live under `gifts/generated/`, so the script treats them as placeholders: if a real
+  product image turns up later (a link was added), it replaces the cartoon.
+- Before drawing, a small LLM (GPT-4o mini through fal, same `FAL_KEY`, a fraction of a cent per run) reads the
+  title and notes and describes the object in English, so Portuguese titles come out right. When there's nothing
+  to draw (a donation, money, an experience) it puts `-` in the image cell instead.
+- Renaming a present gets it redrawn on the next `--generate` run.
+- Put `-` in the image cell to keep the plain 🎁.
+
 ## Deploying (Vercel)
 
 Import the repo, set the same env vars in the project settings, deploy. Changing `FAMILIES` needs a redeploy.

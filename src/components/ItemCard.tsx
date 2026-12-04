@@ -76,6 +76,14 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
               🎁
             </span>
           )}
+          {item.image.includes("/gifts/generated/") && (
+            <span
+              className="absolute bottom-2 right-2 rounded-full bg-ink/60 px-2 py-0.5 text-[11px] font-bold text-white"
+              title="An illustration, not a photo of the actual product"
+            >
+              ✨ illustration
+            </span>
+          )}
           {item.priority > 0 && (
             <span className="absolute left-2 top-2 rounded-full bg-gold px-2.5 py-1 text-xs font-extrabold text-ink shadow">
               {"⭐".repeat(item.priority)} {PRIORITY_LABEL[item.priority]}

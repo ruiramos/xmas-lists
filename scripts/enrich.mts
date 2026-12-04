@@ -5,14 +5,26 @@
  *   pnpm sheets:enrich             fill empty image/price cells in every family sheet
  *   pnpm sheets:enrich --dry-run   show what would change, write nothing
  *   pnpm sheets:enrich --force     also overwrite images/prices that are already filled in
+ *   pnpm sheets:enrich --generate  also draw a cartoon (fal.ai) for presents still without a picture
+ *                                  (with --dry-run it still asks the LLM, to show what it would draw)
+ *   pnpm sheets:enrich --redraw    like --generate, but also redraw every picture it drew before
  *
  * Only touches the image and price columns. Some shops block automated requests; those
- * are reported and skipped, so paste the image URL by hand for them.
+ * are reported and skipped, so paste the image URL by hand for them (or use --generate).
+ *
+ * Generated pictures live in Vercel Blob under gifts/generated/, which is how they're told
+ * apart from real ones: a real product image found later replaces them, and they're redrawn
+ * when the present's title changes. Before drawing, a small LLM reads the (Portuguese) title and
+ * notes and describes the object in English; if there's nothing to draw (a donation, money...)
+ * it writes "-" in the image cell. Put "-" there yourself to keep the plain 🎁.
  */
 import { columnLetter, familySheetIds, sheetsClient } from "./google.mts";
+import { describe, generatedPathname, illustrate, imagePrompt, isGeneratedImage, removeGenerated } from "./illustrate.mts";
 
 const DRY_RUN = process.argv.includes("--dry-run");
 const FORCE = process.argv.includes("--force");
+const REDRAW = process.argv.includes("--redraw");
+const GENERATE = REDRAW || process.argv.includes("--generate");
 const ITEMS_TAB = "Items";
 const USER_AGENT =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
@@ -178,6 +190,18 @@ async function scrape(url: string): Promise<Found | { error: string }> {
 
 // ---------- Sheet handling ----------
 
+/** fal errors keep the useful part (e.g. "Exhausted balance") in the response body. */
+function falError(err: unknown) {
+  const message = err instanceof Error ? err.message : String(err);
+  const body = (err as { body?: { detail?: unknown } })?.body;
+  const detail = body?.detail;
+  if (!detail) return message;
+  const text = typeof detail === "string" ? detail : JSON.stringify(detail);
+  return `${message}: ${text.slice(0, 200)}`;
+}
+
+const OPT_OUT = /^(-|none|no)$/i;
+
 async function enrichSheet(api: ReturnType<typeof sheetsClient>["api"], spreadsheetId: string) {
   const meta = await api.spreadsheets.get({ spreadsheetId, fields: "properties.title" });
   console.log(`\n📄 ${meta.data.properties?.title}`);
@@ -186,40 +210,62 @@ async function enrichSheet(api: ReturnType<typeof sheetsClient>["api"], spreadsh
   const [header = [], ...rows] = (res.data.values as string[][] | undefined) ?? [];
   const cols = header.map((h) => String(h).trim().toLowerCase());
   const idx = (...names: string[]) => names.map((n) => cols.indexOf(n)).find((i) => i !== -1) ?? -1;
+  const idCol = idx("id");
   const linkCol = idx("link", "url");
   const imageCol = idx("image", "image_url");
   const priceCol = idx("price");
   const titleCol = idx("title");
-  if (linkCol === -1) return console.log("  no link column, skipping");
+  const notesCol = idx("notes");
   if (imageCol === -1) console.log("  (no image column, only prices will be filled)");
 
+  const items = rows.map((row, i) => ({
+    rowNumber: i + 2,
+    id: idCol === -1 ? "" : (row[idCol] ?? "").trim(),
+    title: (row[titleCol] ?? "").trim(),
+    notes: notesCol === -1 ? "" : (row[notesCol] ?? "").trim(),
+    link: linkCol === -1 ? "" : (row[linkCol] ?? "").trim(),
+    image: imageCol === -1 ? "" : (row[imageCol] ?? "").trim(),
+    price: priceCol === -1 ? "" : (row[priceCol] ?? "").trim(),
+  }));
+
   const updates: { range: string; values: string[][] }[] = [];
-  const todo = rows
-    .map((row, i) => ({ row, rowNumber: i + 2 }))
-    .filter(({ row }) => /^https?:\/\//i.test(row[linkCol] ?? ""))
-    .filter(({ row }) => {
-      const needsImage = imageCol !== -1 && (FORCE || !row[imageCol]);
-      const needsPrice = priceCol !== -1 && (FORCE || !row[priceCol]);
+  const setImage = (item: (typeof items)[number], value: string) => {
+    updates.push({ range: `'${ITEMS_TAB}'!${columnLetter(imageCol)}${item.rowNumber}`, values: [[value]] });
+    item.image = value;
+  };
+  // Generated pictures that got replaced; deleted from Blob once the sheet is written.
+  const replaced: string[] = [];
+
+  // 1. Real product images and prices from the shop pages. A generated picture counts as empty.
+  const toScrape = items
+    .filter((it) => /^https?:\/\//i.test(it.link))
+    .filter((it) => {
+      const needsImage = imageCol !== -1 && !OPT_OUT.test(it.image) && (FORCE || !it.image || isGeneratedImage(it.image));
+      const needsPrice = priceCol !== -1 && (FORCE || !it.price);
       return needsImage || needsPrice;
     });
 
-  if (todo.length === 0) return console.log("  nothing to do ✨");
-
   // A few at a time, to be polite to the shops.
-  for (let i = 0; i < todo.length; i += 3) {
+  for (let i = 0; i < toScrape.length; i += 3) {
     await Promise.all(
-      todo.slice(i, i + 3).map(async ({ row, rowNumber }) => {
-        const label = (row[titleCol] || row[linkCol]).slice(0, 50);
-        const found = await scrape(row[linkCol]);
+      toScrape.slice(i, i + 3).map(async (item) => {
+        const label = (item.title || item.link).slice(0, 50);
+        const found = await scrape(item.link);
         if ("error" in found) return console.log(`  ✘ ${label}: ${found.error}`);
 
         const changes: string[] = [];
-        if (imageCol !== -1 && found.image && (FORCE || !row[imageCol])) {
-          updates.push({ range: `'${ITEMS_TAB}'!${columnLetter(imageCol)}${rowNumber}`, values: [[found.image]] });
+        if (
+          imageCol !== -1 &&
+          found.image &&
+          !OPT_OUT.test(item.image) &&
+          (FORCE || !item.image || isGeneratedImage(item.image))
+        ) {
+          if (isGeneratedImage(item.image)) replaced.push(item.image);
+          setImage(item, found.image);
           changes.push("image");
         }
-        if (priceCol !== -1 && found.price && (FORCE || !row[priceCol])) {
-          updates.push({ range: `'${ITEMS_TAB}'!${columnLetter(priceCol)}${rowNumber}`, values: [[found.price]] });
+        if (priceCol !== -1 && found.price && (FORCE || !item.price)) {
+          updates.push({ range: `'${ITEMS_TAB}'!${columnLetter(priceCol)}${item.rowNumber}`, values: [[found.price]] });
           changes.push(`price ${found.price}`);
         }
         console.log(changes.length ? `  ✓ ${label}: ${changes.join(", ")}` : `  – ${label}: nothing found on the page`);
@@ -227,13 +273,51 @@ async function enrichSheet(api: ReturnType<typeof sheetsClient>["api"], spreadsh
     );
   }
 
-  if (updates.length === 0) return;
+  // 2. Cartoons for whatever still has no picture, or whose title changed since it was drawn.
+  if (GENERATE && imageCol !== -1) {
+    const toDraw = items.filter((it) => {
+      if (!it.title || OPT_OUT.test(it.image)) return false;
+      if (!it.image) return true;
+      return isGeneratedImage(it.image) && (REDRAW || !it.image.includes(generatedPathname(it.id, it.title)));
+    });
+    const noId = toDraw.filter((it) => !it.id);
+    if (noId.length) {
+      console.log(`  ⚠ ${noId.length} present(s) have no id yet; open the site once so it assigns them, then re-run`);
+    }
+
+    const ready = toDraw.filter((it) => it.id);
+    for (let i = 0; i < ready.length; i += 3) {
+      await Promise.all(
+        ready.slice(i, i + 3).map(async (item) => {
+          const label = item.title.slice(0, 50);
+          try {
+            const subject = await describe(item.title, item.notes);
+            if (!subject) {
+              if (isGeneratedImage(item.image)) replaced.push(item.image);
+              setImage(item, "-");
+              return console.log(`  🎁 ${label}: nothing to draw, keeping the gift box`);
+            }
+            if (DRY_RUN) return console.log(`  🎨 ${label}: would draw ${subject}`);
+            const url = await illustrate(item.id, item.title, imagePrompt(subject));
+            if (isGeneratedImage(item.image)) replaced.push(item.image);
+            setImage(item, url);
+            console.log(`  🎨 ${label}: drew ${subject}`);
+          } catch (err) {
+            console.log(`  ✘ ${label}: couldn't draw it (${falError(err)})`);
+          }
+        }),
+      );
+    }
+  }
+
+  if (updates.length === 0) return console.log("  nothing to do ✨");
   if (DRY_RUN) return console.log(`  (dry run: ${updates.length} cell(s) not written)`);
   await api.spreadsheets.values.batchUpdate({
     spreadsheetId,
     requestBody: { valueInputOption: "RAW", data: updates },
   });
   console.log(`  wrote ${updates.length} cell(s)`);
+  await removeGenerated(replaced);
 }
 
 async function main() {
