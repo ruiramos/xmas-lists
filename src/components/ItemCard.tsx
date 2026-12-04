@@ -113,7 +113,9 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
       </div>
 
       <div className="relative z-[1] border-t-2 border-dashed border-ink/15 bg-white/60 p-4">
-        {claimed ? (
+        {item.shared ? (
+          <p className="text-center font-bold text-pine">💝 Todos podem contribuir para esta!</p>
+        ) : claimed ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="stamp">{isMine ? "🎅 És tu que ofereces!" : `🎅 Oferta de ${claimed.name}`}</span>
             <button

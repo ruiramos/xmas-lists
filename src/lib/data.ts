@@ -22,6 +22,8 @@ export type Item = {
   image: string;
   notes: string;
   priority: number; // 0-3
+  /** Anyone can chip in (e.g. a donation), so nobody claims it. */
+  shared: boolean;
   claim: Claim | null;
 };
 
@@ -61,7 +63,7 @@ function formatPrice(raw: string): string {
   }).format(amount);
 }
 
-const isTruthy = (v: string) => /^(true|yes|y|1|x|✓|✔)$/i.test(v.trim());
+const isTruthy = (v: string) => /^(true|yes|y|sim|s|1|x|✓|✔)$/i.test(v.trim());
 
 function newId() {
   return Math.random().toString(36).slice(2, 10);
@@ -148,6 +150,7 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
       const kid = slugify(col(r, "kid", "kid_slug"));
       const link = col(r, "link", "url");
       const image = col(r, "image", "image_url");
+      const shared = isTruthy(col(r, "shared"));
       return {
         id: r.id,
         kid: kidSlugByAnyName.get(kid) ?? kid,
@@ -157,7 +160,9 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
         image: /^https?:\/\//i.test(image) ? image : "",
         notes: col(r, "notes"),
         priority: parsePriority(col(r, "priority")),
-        claim: claims.get(r.id) ?? null,
+        shared,
+        // Claims made before the present was marked shared no longer count.
+        claim: shared ? null : (claims.get(r.id) ?? null),
       };
     });
 

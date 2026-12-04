@@ -41,6 +41,7 @@ export async function claimItem(input: { itemId: string; name: string }): Promis
   const before = await loadFamilyFresh(family.sheetId);
   const item = before.items.find((i) => i.id === itemId);
   if (!item) return { ok: false, error: "Essa prenda desapareceu da lista 👻" };
+  if (item.shared) return { ok: false, error: "Nesta todos podem contribuir, não é preciso reservar 💝" };
   if (item.claim) {
     revalidateTag(familyTag(family.sheetId), { expire: 0 });
     return { ok: false, error: `${item.claim.name} já vai oferecer esta!` };

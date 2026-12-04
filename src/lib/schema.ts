@@ -10,6 +10,6 @@ export const TABS = {
 
 export const HEADERS = {
   [TABS.kids]: ["slug", "name", "emoji", "age", "intro", "order"],
-  [TABS.items]: ["id", "kid", "title", "link", "price", "image", "notes", "priority", "hidden"],
+  [TABS.items]: ["id", "kid", "title", "link", "price", "image", "notes", "priority", "shared", "hidden"],
   [TABS.claims]: ["claim_id", "item_id", "name", "action", "at"],
 } as const;
