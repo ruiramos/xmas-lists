@@ -13,7 +13,7 @@ claim a present by putting their name on it. Data lives in Google Sheets; each f
 | Tab      | Columns                                                       | Notes                                                                                   |
 | -------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `Kids`   | `slug, name, emoji, age, intro`                               | `slug` is optional (derived from name).                                                 |
-| `Items`  | `id, kid, title, link, price, image, notes, priority`         | `id` is filled in automatically. `kid` = kid's name or slug. `priority` = 1–3 or ⭐⭐⭐. |
+| `Items`  | `id, kid, title, link, price, image, notes, priority`         | `id` is filled in automatically. `kid` = kid's name or slug. `priority` = 1–3 or ⭐⭐⭐. A bare number `price` shows as euros. |
 | `Claims` | `claim_id, item_id, name, action, at`                         | Append-only log written by the app. Don't edit unless you need to fix something.        |
 
 Claims are an append-only log, so two people claiming at the same moment are settled fairly: the first row wins

@@ -45,6 +45,22 @@ function parsePriority(raw: string): number {
   return Math.max(0, Math.min(3, n));
 }
 
+// Prices typed as a bare number ("20", "12,5") are shown in this currency, formatted the
+// way sheets:enrich writes them. Anything else ("£15", "~30€", "20-30") is shown as typed.
+const DEFAULT_CURRENCY = "EUR";
+const LOCALE = "pt-PT";
+
+function formatPrice(raw: string): string {
+  const value = raw.trim();
+  if (!/^\d+([.,]\d{1,2})?$/.test(value)) return value;
+  const amount = Number.parseFloat(value.replace(",", "."));
+  return new Intl.NumberFormat(LOCALE, {
+    style: "currency",
+    currency: DEFAULT_CURRENCY,
+    minimumFractionDigits: Number.isInteger(amount) ? 0 : 2,
+  }).format(amount);
+}
+
 const isTruthy = (v: string) => /^(true|yes|y|1|x|✓|✔)$/i.test(v.trim());
 
 function newId() {
@@ -137,7 +153,7 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
         kid: kidSlugByAnyName.get(kid) ?? kid,
         title: r.title,
         link: /^https?:\/\//i.test(link) ? link : "",
-        price: col(r, "price"),
+        price: formatPrice(col(r, "price")),
         image: /^https?:\/\//i.test(image) ? image : "",
         notes: col(r, "notes"),
         priority: parsePriority(col(r, "priority")),
