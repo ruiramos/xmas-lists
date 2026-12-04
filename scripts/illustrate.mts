@@ -34,8 +34,8 @@ Be specific about the kind of object so it can't be mistaken for something else 
 Describe the object itself, not someone using it: avoid activity words like "running", "riding" or "playing", which make the illustrator draw a person ("a long-sleeved athletic top", not "a running shirt"; "athletic jogger trousers", not "running pants").
 Use the notes only when they say what the thing looks like; ignore sizes, shops and prices.
 Name brands, teams or characters when they are the point (e.g. "a Bluey picture book", "a Portugal national football team kit"), but never ask for logos or text.
-Clothing, books, toys, sports gear and everyday objects are always drawable, even when plain or generic ("calças" = a pair of trousers). "Equipamento <team or country>" means that team's football kit.
-Use null only when there is no physical object: money, a donation, an experience, a trip, a voucher, a subscription.
+Clothing, books, toys, games (board games, card games, puzzles, video games), sports gear and everyday objects are always drawable, even when plain or generic ("calças" = a pair of trousers; "jogo de ..." = that game in its box). "Equipamento <team or country>" means that team's football kit.
+Use null only when there is no physical object at all: money, a donation, an outing or experience (e.g. a trip, a concert), a voucher, a subscription. When in doubt, describe an object.
 Reply with JSON only, no code fences: {"subject": "<description>"} or {"subject": null}.`;
 
 function requireFal() {
