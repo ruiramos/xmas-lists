@@ -62,6 +62,17 @@ The site marks them "✨ illustration". Needs `FAL_KEY` and `BLOB_READ_WRITE_TOK
 - Renaming a present gets it redrawn on the next `--generate` run.
 - Put `-` in the image cell to keep the plain 🎁.
 
+### Automatically, every 5 minutes
+
+A Kubernetes CronJob (`k8s/cron.yaml`) calls `/api/enrich` every 5 minutes. It looks only at presents whose
+image cell is empty: it gives new rows their ids, tries the link for a real image and price, and draws a
+cartoon for anything still without a picture, at most 10 per run. A run with nothing new just reads the sheets.
+Replacing a drawn picture with a real one (after adding a link later) is still a job for `pnpm sheets:enrich`.
+
+The route needs `FAL_KEY`, `BLOB_READ_WRITE_TOKEN` and `CRON_SECRET` (any random string) in the Vercel project
+settings, and the same `CRON_SECRET` in the cluster's `xmas-lists-cron` secret (see the top of `k8s/cron.yaml`).
+Requests without it get a 401.
+
 ## Deploying (Vercel)
 
 Import the repo, set the same env vars in the project settings, deploy. Changing `FAMILIES` needs a redeploy.

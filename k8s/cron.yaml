@@ -1,0 +1,48 @@
+# Calls the site's /api/enrich route every 5 minutes, which gives new presents a picture
+# (see README). The work runs on Vercel; this only sends the request.
+#
+# The secret must match CRON_SECRET in the Vercel project:
+#   kubectl -n xmas-lists create secret generic xmas-lists-cron --from-literal=CRON_SECRET=...
+#   kubectl apply -f k8s/cron.yaml
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: xmas-lists
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: enrich
+  namespace: xmas-lists
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 320
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: curl
+              image: curlimages/curl:8.11.1
+              env:
+                - name: CRON_SECRET
+                  valueFrom:
+                    secretKeyRef:
+                      name: xmas-lists-cron
+                      key: CRON_SECRET
+              args:
+                - -fsS
+                - --max-time
+                - "300"
+                - -H
+                - "Authorization: Bearer $(CRON_SECRET)"
+                - https://natal.viseuramos.com/api/enrich
+              resources:
+                requests: { cpu: 10m, memory: 16Mi }
+                limits: { memory: 32Mi }

@@ -31,6 +31,11 @@ function families(): Map<string, string> {
   return map;
 }
 
+/** Every family's spreadsheet id, once each. */
+export function allSheetIds(): string[] {
+  return [...new Set(families().values())];
+}
+
 /** The family's display name is the spreadsheet's own title. */
 const familyName = (sheetId: string) =>
   unstable_cache(
