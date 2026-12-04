@@ -26,6 +26,7 @@ export function demoStore() {
         ["a2", "maria", "Roller skates (size 13)", "", "£35", "", "Pink or purple", "2"],
         ["a3", "maria", "A book about space", "", "£10", "", "", "1"],
         ["a4", "maria", "Friendship bracelet maker", "https://example.com", "£15", "", "", ""],
+        ["a5", "maria", "Savings for a new bike", "", "", "", "Any amount helps!", "", "x"],
         ["b1", "Tomás", "Giant T-Rex that roars", "https://example.com", "£25", "", "Has to actually roar", "3"],
         ["b2", "tomas", "Dinosaur pyjamas (age 4-5)", "", "£12", "", "Glow in the dark ones!", ""],
         ["b3", "tomas", "Balance bike", "", "£60", "", "Green if possible", "2"],

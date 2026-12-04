@@ -114,7 +114,10 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
 
       <div className="relative z-[1] border-t-2 border-dashed border-ink/15 bg-white/60 p-4">
         {item.shared ? (
-          <p className="text-center font-bold text-pine">💝 Todos podem contribuir para esta!</p>
+          // Same size as the offer button, including its 5px "3D" edge, so footers line up across the grid.
+          <p className="w-full rounded-xl bg-pine/10 px-4 py-3 text-center text-lg font-extrabold text-pine shadow-[0_5px_0_rgb(0_0_0/0.08)]">
+            💝 Todos podem contribuir!
+          </p>
         ) : claimed ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="stamp">{isMine ? "🎅 És tu que ofereces!" : `🎅 Oferta de ${claimed.name}`}</span>
