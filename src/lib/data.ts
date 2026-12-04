@@ -1,0 +1,169 @@
+import "server-only";
+import { unstable_cache } from "next/cache";
+import { appendRow, col, readTabs, rowsToObjects, updateCells } from "./sheets";
+import { HEADERS, TABS } from "./schema";
+
+export type Kid = {
+  slug: string;
+  name: string;
+  emoji: string;
+  age: string;
+  intro: string;
+};
+
+export type Claim = { claimId: string; name: string; at: string };
+
+export type Item = {
+  id: string;
+  kid: string; // kid slug
+  title: string;
+  link: string;
+  price: string;
+  image: string;
+  notes: string;
+  priority: number; // 0-3
+  claim: Claim | null;
+};
+
+export type FamilyData = { kids: Kid[]; items: Item[] };
+
+export const familyTag = (sheetId: string) => `family:${sheetId}`;
+
+export function slugify(s: string | undefined) {
+  return (s ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+function parsePriority(raw: string): number {
+  if (!raw) return 0;
+  const stars = [...raw].filter((c) => c === "⭐" || c === "*").length;
+  const n = stars || Number.parseInt(raw, 10) || 0;
+  return Math.max(0, Math.min(3, n));
+}
+
+const isTruthy = (v: string) => /^(true|yes|y|1|x|✓|✔)$/i.test(v.trim());
+
+function newId() {
+  return Math.random().toString(36).slice(2, 10);
+}
+
+/**
+ * Items need stable ids (people sort and move rows around in the sheet by hand),
+ * so any row without one gets an id written back.
+ */
+async function backfillItemIds(sheetId: string, values: string[][]): Promise<string[][]> {
+  if (values.length < 2) return values;
+  const header = values[0].map((h) => String(h).trim().toLowerCase());
+  const idCol = header.indexOf("id");
+  const titleCol = header.indexOf("title");
+  if (idCol === -1 || titleCol === -1) return values;
+
+  const updates: Parameters<typeof updateCells>[1] = [];
+  const patched = values.map((row, i) => {
+    if (i === 0 || row[idCol] || !row[titleCol]) return row;
+    const copy = [...row];
+    while (copy.length <= idCol) copy.push("");
+    copy[idCol] = newId();
+    updates.push({ tab: TABS.items, row: i + 1, col: idCol, value: copy[idCol] });
+    return copy;
+  });
+
+  await updateCells(sheetId, updates);
+  return patched;
+}
+
+/**
+ * The Claims tab is an append-only log. Replaying it in order gives the current
+ * claim per item; a "claim" on an already-claimed item loses, which is how we
+ * settle two people clicking at the same moment.
+ */
+function resolveClaims(rows: Record<string, string>[]) {
+  const current = new Map<string, Claim | null>();
+  for (const r of rows) {
+    const itemId = r.item_id;
+    if (!itemId) continue;
+    const action = (r.action || "claim").toLowerCase();
+    if (action === "claim") {
+      if (!current.get(itemId)) {
+        current.set(itemId, { claimId: r.claim_id, name: r.name || "Someone", at: r.at });
+      }
+    } else if (action === "unclaim") {
+      current.set(itemId, null);
+    }
+  }
+  return current;
+}
+
+/** Uncached read of a family's spreadsheet. Use for mutations. */
+export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
+  const tabs = await readTabs(sheetId, [TABS.kids, TABS.items, TABS.claims]);
+
+  const kids: Kid[] = rowsToObjects(tabs[TABS.kids])
+    .filter((r) => r.name && !isTruthy(col(r, "hidden")))
+    .map((r, i) => ({
+      order: Number.parseFloat(col(r, "order")) || 1000 + i,
+      kid: {
+        slug: slugify(col(r, "slug") || r.name),
+        name: r.name,
+        emoji: col(r, "emoji") || "🧒",
+        age: col(r, "age"),
+        intro: col(r, "intro"),
+      },
+    }))
+    .sort((a, b) => a.order - b.order)
+    .map((k) => k.kid);
+
+  const kidSlugByAnyName = new Map<string, string>();
+  for (const k of kids) {
+    kidSlugByAnyName.set(k.slug, k.slug);
+    kidSlugByAnyName.set(slugify(k.name), k.slug);
+  }
+
+  const itemValues = await backfillItemIds(sheetId, tabs[TABS.items]);
+  const claims = resolveClaims(rowsToObjects(tabs[TABS.claims]));
+
+  const items: Item[] = rowsToObjects(itemValues)
+    .filter((r) => r.title && r.id && !isTruthy(col(r, "hidden")))
+    .map((r) => {
+      const kid = slugify(col(r, "kid", "kid_slug"));
+      const link = col(r, "link", "url");
+      const image = col(r, "image", "image_url");
+      return {
+        id: r.id,
+        kid: kidSlugByAnyName.get(kid) ?? kid,
+        title: r.title,
+        link: /^https?:\/\//i.test(link) ? link : "",
+        price: col(r, "price"),
+        image: /^https?:\/\//i.test(image) ? image : "",
+        notes: col(r, "notes"),
+        priority: parsePriority(col(r, "priority")),
+        claim: claims.get(r.id) ?? null,
+      };
+    });
+
+  return { kids, items };
+}
+
+/** Cached read for rendering pages. Busted on every claim/unclaim. */
+export function loadFamily(sheetId: string): Promise<FamilyData> {
+  return unstable_cache(() => loadFamilyFresh(sheetId), ["family", sheetId], {
+    revalidate: 30,
+    tags: [familyTag(sheetId)],
+  })();
+}
+
+export async function appendClaim(
+  sheetId: string,
+  claim: { claimId: string; itemId: string; name: string; action: "claim" | "unclaim" },
+) {
+  await appendRow(
+    sheetId,
+    TABS.claims,
+    [claim.claimId, claim.itemId, claim.name, claim.action, new Date().toISOString()],
+    HEADERS[TABS.claims],
+  );
+}

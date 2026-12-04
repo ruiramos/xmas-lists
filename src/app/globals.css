@@ -1,26 +1,225 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-night: #0b1a2e;
+  --color-night-2: #12294a;
+  --color-pine: #0f5132;
+  --color-pine-2: #1b7a4b;
+  --color-holly: #c8102e;
+  --color-holly-2: #e63946;
+  --color-gold: #f4c542;
+  --color-gold-2: #ffd970;
+  --color-snow: #fdfbf5;
+  --color-paper: #fff8ec;
+  --color-ink: #2a1a12;
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
+  background: var(--color-night);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-snow);
+  min-height: 100dvh;
+}
+
+/* Fixed sky behind everything (background-attachment: fixed is unreliable on iOS). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 50% -10%, #1f3d6b 0%, transparent 60%),
+    radial-gradient(ellipse at 10% 110%, #0f3b2a 0%, transparent 55%),
+    linear-gradient(180deg, var(--color-night) 0%, #0a1424 100%);
+}
+
+/* ---------- Candy cane stripes ---------- */
+.candy-cane {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--color-holly) 0 14px,
+    var(--color-snow) 14px 28px
+  );
+}
+.candy-cane-anim {
+  background-size: 40px 40px;
+  animation: candy-scroll 1.2s linear infinite;
+}
+@keyframes candy-scroll {
+  to {
+    background-position: 40px 0;
+  }
+}
+
+/* ---------- Fairy lights ---------- */
+.lights {
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  position: relative;
+  height: 44px;
+  overflow: hidden;
+  padding: 0 8px;
+}
+.lights::before {
+  content: "";
+  position: absolute;
+  inset: -12px 0 auto 0;
+  height: 30px;
+  border-bottom: 2px solid #2f3b2a;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+}
+.bulb {
+  position: relative;
+  top: 12px;
+  width: 12px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  animation: twinkle 2.4s ease-in-out infinite;
+}
+.bulb::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 2px;
+  width: 8px;
+  height: 7px;
+  background: #3a3a3a;
+  border-radius: 2px;
+}
+.bulb:nth-child(4n + 1) {
+  --c: #ff4d6d;
+}
+.bulb:nth-child(4n + 2) {
+  --c: #ffd60a;
+  animation-delay: 0.6s;
+}
+.bulb:nth-child(4n + 3) {
+  --c: #4cc9f0;
+  animation-delay: 1.2s;
+}
+.bulb:nth-child(4n + 4) {
+  --c: #52d681;
+  animation-delay: 1.8s;
+}
+.bulb {
+  background: var(--c);
+  box-shadow: 0 4px 18px 3px var(--c);
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    filter: brightness(1.15);
+  }
+  50% {
+    opacity: 0.35;
+    filter: brightness(0.6);
+    box-shadow: 0 2px 4px 0 var(--c);
+  }
+}
+
+/* ---------- Present cards ---------- */
+.gift-card {
+  position: relative;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  border-radius: 18px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.6) inset,
+    0 18px 40px -18px rgba(0, 0, 0, 0.7);
+}
+/* ribbon along the lid of the box */
+.gift-card.ribbon::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 12px;
+  background: linear-gradient(180deg, var(--color-holly-2), #a50d26);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.gift-card.claimed {
+  background: #ece6d8;
+}
+.gift-card.claimed .gift-body {
+  opacity: 0.55;
+}
+
+/* Rubber stamp for taken presents */
+.stamp {
+  display: inline-block;
+  border: 3px solid var(--color-holly);
+  color: var(--color-holly);
+  border-radius: 10px;
+  padding: 4px 12px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  transform: rotate(-6deg);
+  mask-image: radial-gradient(circle at 30% 40%, #000 60%, rgba(0, 0, 0, 0.75) 61%);
+  animation: stamp-in 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes stamp-in {
+  from {
+    transform: rotate(-6deg) scale(2.2);
+    opacity: 0;
+  }
+}
+
+/* Snow drift at the bottom of the page */
+.snow-drift {
+  height: 60px;
+  background:
+    radial-gradient(60px 30px at 10% 100%, #fff 98%, transparent) ,
+    radial-gradient(90px 40px at 30% 100%, #f3f6fb 98%, transparent),
+    radial-gradient(70px 34px at 52% 100%, #fff 98%, transparent),
+    radial-gradient(100px 44px at 75% 100%, #eef3fa 98%, transparent),
+    radial-gradient(70px 30px at 95% 100%, #fff 98%, transparent);
+}
+
+/* Emoji burst */
+.burst-piece {
+  position: fixed;
+  pointer-events: none;
+  z-index: 60;
+  font-size: 26px;
+  animation: burst 1.3s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+@keyframes burst {
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.toast-in {
+  animation: toast-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+@keyframes toast-in {
+  from {
+    transform: translateY(20px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
