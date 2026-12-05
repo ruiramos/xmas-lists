@@ -201,6 +201,15 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
   return { kids, items };
 }
 
+/**
+ * What this viewer may see. In kid view claims are dropped here, on the server, so they never
+ * reach a client component or the RSC payload. Run page data through this before rendering.
+ */
+export function forViewer(data: FamilyData, viewer: { kidView: boolean }): FamilyData {
+  if (!viewer.kidView) return data;
+  return { ...data, items: data.items.map((item) => ({ ...item, claim: null, contributors: [] })) };
+}
+
 /** Cached read for rendering pages. Busted on every claim/unclaim. */
 export function loadFamily(sheetId: string): Promise<FamilyData> {
   return unstable_cache(() => loadFamilyFresh(sheetId), ["family", sheetId], {

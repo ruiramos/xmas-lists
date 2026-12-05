@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { MyPresents } from "@/components/MyPresents";
 import { loadFamily } from "@/lib/data";
 import { requireFamily } from "@/lib/session";
@@ -8,6 +9,8 @@ export const metadata: Metadata = { title: "As minhas prendas 🎁" };
 
 export default async function MyPresentsPage() {
   const family = await requireFamily();
+  // Kids would see who's giving what here, so the page is grown-ups only.
+  if (family.kidView) redirect("/");
   const { kids, items } = await loadFamily(family.sheetId);
   // The gifter's name only lives in their browser, so send every claimed present and every
   // shared one with contributors (both already visible on the kids' pages) and filter on the client.

@@ -17,7 +17,16 @@ function joinNames(names: string[]) {
   return `${names.slice(0, 2).join(", ")} e mais ${names.length - 2}`;
 }
 
-export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
+export function ItemCard({
+  item,
+  kidName,
+  kidView = false,
+}: {
+  item: Item;
+  kidName: string;
+  /** Kids just browse: no offer button, no claim footer (claims are already stripped server-side). */
+  kidView?: boolean;
+}) {
   const [gifter, setGifter] = useGifterName();
   const [mode, setMode] = useState<"idle" | "naming">("idle");
   const [draft, setDraft] = useState("");
@@ -132,6 +141,7 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
         </div>
       </div>
 
+      {!kidView && (
       <div className="relative z-[1] border-t-2 border-dashed border-ink/15 bg-white/60 p-4">
         {item.shared && isContributing ? (
           // Same size as the offer button, including its 5px "3D" edge, so footers line up across the grid.
@@ -220,6 +230,7 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
         )}
         {error && <p className="mt-2 text-sm font-bold text-holly">{error}</p>}
       </div>
+      )}
     </div>
   );
 }

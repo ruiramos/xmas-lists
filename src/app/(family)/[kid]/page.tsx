@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ItemCard } from "@/components/ItemCard";
-import { loadFamily } from "@/lib/data";
+import { forViewer, loadFamily } from "@/lib/data";
 import { requireFamily } from "@/lib/session";
 
 export default async function KidPage({ params }: PageProps<"/[kid]">) {
   const { kid: slug } = await params;
   const family = await requireFamily();
-  const { kids, items } = await loadFamily(family.sheetId);
+  const { kids, items } = forViewer(await loadFamily(family.sheetId), family);
   const kid = kids.find((k) => k.slug === slug);
   if (!kid) notFound();
 
+  // In kid view there are no claims, so everything lands in one list sorted by priority.
   const theirs = items.filter((i) => i.kid === kid.slug);
   const open = theirs.filter((i) => !i.claim).sort((a, b) => b.priority - a.priority);
   const taken = theirs.filter((i) => i.claim);
@@ -38,10 +39,10 @@ export default async function KidPage({ params }: PageProps<"/[kid]">) {
 
       {open.length > 0 && (
         <section>
-          <SectionTitle>🎁 Ainda na lista</SectionTitle>
+          <SectionTitle>{family.kidView ? "🎁 Os desejos" : "🎁 Ainda na lista"}</SectionTitle>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {open.map((item) => (
-              <ItemCard key={item.id} item={item} kidName={kid.name} />
+              <ItemCard key={item.id} item={item} kidName={kid.name} kidView={family.kidView} />
             ))}
           </div>
         </section>
