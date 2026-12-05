@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { unclaimItem } from "@/app/actions";
+import { unclaimItem, uncontribute } from "@/app/actions";
 import type { Item, Kid } from "@/lib/data";
 import { toast } from "./Toaster";
 import { useGifterName } from "./useGifterName";
@@ -43,6 +43,8 @@ export function MyPresents({ kids, items }: { kids: Kid[]; items: Item[] }) {
   if (!gifter) return <NameForm onSave={setGifter} />;
 
   const mine = items.filter((i) => i.claim && sameName(i.claim.name, gifter));
+  const chippingIn = items.filter((i) => i.contributors.some((c) => sameName(c.name, gifter)));
+  const kidName = (slug: string) => kids.find((k) => k.slug === slug)?.name ?? slug;
   const groups = kids
     .map((kid) => ({ kid, items: mine.filter((i) => i.kid === kid.slug) }))
     .filter((g) => g.items.length > 0);
@@ -68,7 +70,7 @@ export function MyPresents({ kids, items }: { kids: Kid[]; items: Item[] }) {
         </button>
       </p>
 
-      {mine.length === 0 ? (
+      {mine.length === 0 && chippingIn.length === 0 ? (
         <div className="gift-card ribbon mx-auto max-w-lg p-8 text-center">
           <p className="relative z-[1] text-5xl">🛷</p>
           <p className="relative z-[1] mt-3 font-display text-3xl font-bold text-pine">O teu saco está vazio!</p>
@@ -100,20 +102,42 @@ export function MyPresents({ kids, items }: { kids: Kid[]; items: Item[] }) {
             </section>
           ))}
 
-          <div className="gift-card flex flex-wrap items-baseline justify-between gap-2 p-5">
-            <span className="font-display text-2xl font-bold text-pine">
-              Total ({mine.length} {mine.length === 1 ? "prenda" : "prendas"})
-            </span>
-            <span className="text-right text-2xl font-extrabold text-holly">
-              {unpriced < mine.length && formatEuros(cents)}
-              {unpriced > 0 && (
-                <span className="ml-2 text-sm font-bold text-ink/60">
-                  {unpriced < mine.length && "+ "}
-                  {unpriced} sem preço
-                </span>
-              )}
-            </span>
-          </div>
+          {mine.length > 0 && (
+            <div className="gift-card flex flex-wrap items-baseline justify-between gap-2 p-5">
+              <span className="font-display text-2xl font-bold text-pine">
+                Total ({mine.length} {mine.length === 1 ? "prenda" : "prendas"})
+              </span>
+              <span className="text-right text-2xl font-extrabold text-holly">
+                {unpriced < mine.length && formatEuros(cents)}
+                {unpriced > 0 && (
+                  <span className="ml-2 text-sm font-bold text-ink/60">
+                    {unpriced < mine.length && "+ "}
+                    {unpriced} sem preço
+                  </span>
+                )}
+              </span>
+            </div>
+          )}
+
+          {chippingIn.length > 0 && (
+            <section className="mt-10">
+              <h2 className="mb-3 flex items-center gap-3 font-display text-3xl font-bold text-snow">
+                💝 Também contribuis para
+                <span className="candy-cane h-1.5 flex-1 rounded-full opacity-70" />
+              </h2>
+              <ul className="flex flex-col gap-3">
+                {chippingIn.map((item) => (
+                  <PresentRow
+                    key={item.id}
+                    item={item}
+                    kidName={kidName(item.kid)}
+                    gifter={gifter}
+                    contribution
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
         </>
       )}
     </div>
@@ -155,13 +179,29 @@ function NameForm({ onSave }: { onSave: (name: string) => void }) {
   );
 }
 
-function PresentRow({ item, kidName, gifter }: { item: Item; kidName: string; gifter: string }) {
+function PresentRow({
+  item,
+  kidName,
+  gifter,
+  contribution = false,
+}: {
+  item: Item;
+  kidName: string;
+  gifter: string;
+  /** A shared present the gifter chips in to, rather than one they claimed. */
+  contribution?: boolean;
+}) {
   const [pending, startTransition] = useTransition();
 
   function release() {
-    if (!window.confirm(`Devolver "${item.title}" à lista de ${kidName}?`)) return;
+    const msg = contribution
+      ? `Deixar de contribuir para "${item.title}" (${kidName})?`
+      : `Devolver "${item.title}" à lista de ${kidName}?`;
+    if (!window.confirm(msg)) return;
     startTransition(async () => {
-      const res = await unclaimItem({ itemId: item.id, name: gifter });
+      const res = contribution
+        ? await uncontribute({ itemId: item.id, name: gifter })
+        : await unclaimItem({ itemId: item.id, name: gifter });
       if (res.ok) {
         if (res.message) toast(res.message);
       } else toast(res.error, "error");
@@ -203,7 +243,7 @@ function PresentRow({ item, kidName, gifter }: { item: Item; kidName: string; gi
             disabled={pending}
             className="text-xs font-semibold text-ink/60 underline underline-offset-2 hover:text-holly disabled:opacity-50"
           >
-            {pending ? "…" : "Mudei de ideias"}
+            {pending ? "…" : contribution ? "Afinal não" : "Mudei de ideias"}
           </button>
         </div>
       </div>

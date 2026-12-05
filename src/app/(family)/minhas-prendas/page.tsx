@@ -9,9 +9,9 @@ export const metadata: Metadata = { title: "As minhas prendas 🎁" };
 export default async function MyPresentsPage() {
   const family = await requireFamily();
   const { kids, items } = await loadFamily(family.sheetId);
-  // The gifter's name only lives in their browser, so send every claimed present
-  // (who claimed what is already visible on the kids' pages) and filter on the client.
-  const claimed = items.filter((i) => i.claim);
+  // The gifter's name only lives in their browser, so send every claimed present and every
+  // shared one with contributors (both already visible on the kids' pages) and filter on the client.
+  const claimed = items.filter((i) => i.claim || i.contributors.length > 0);
 
   return (
     <main className="mx-auto w-full max-w-3xl px-4 py-8">
