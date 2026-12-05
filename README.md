@@ -13,11 +13,15 @@ claim a present by putting their name on it. Data lives in Google Sheets; each f
 | Tab      | Columns                                                       | Notes                                                                                   |
 | -------- | ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
 | `Kids`   | `slug, name, emoji, age, intro`                               | `slug` is optional (derived from name).                                                 |
-| `Items`  | `id, kid, title, link, price, image, notes, priority, shared`         | `id` is filled in automatically. `kid` = kid's name or slug. `priority` = 1–3 or ⭐⭐⭐. A bare number `price` shows as euros. `shared` = x for presents anyone can chip in to (no "offer" button). |
-| `Claims` | `claim_id, item_id, name, action, at`                         | Append-only log written by the app. Don't edit unless you need to fix something.        |
+| `Items`  | `id, kid, title, link, price, image, notes, priority, shared`         | `id` is filled in automatically. `kid` = kid's name or slug. `priority` = 1–3 or ⭐⭐⭐. A bare number `price` shows as euros. `shared` = x for presents anyone can chip in to (no "offer" button; people say they're contributing instead). |
+| `Claims` | `claim_id, item_id, name, action, at`                         | Append-only log written by the app. `action` is `claim`, `unclaim`, `contribute` or `uncontribute`. Don't edit unless you need to fix something. |
 
 Claims are an append-only log, so two people claiming at the same moment are settled fairly: the first row wins
 and the other person is told who beat them to it.
+
+On `shared` presents, `contribute` rows add `name` to the list of people chipping in and `uncontribute` rows take
+it off again (names match ignoring case and spaces, and the first spelling is kept). Anyone can join, so there's
+no race to settle. Only names are recorded, never amounts. Contributions on a present that isn't `shared` are ignored.
 
 ## Setup
 

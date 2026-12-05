@@ -1,13 +1,21 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { claimItem, unclaimItem } from "@/app/actions";
+import { claimItem, contribute, unclaimItem, uncontribute } from "@/app/actions";
 import type { Item } from "@/lib/data";
 import { burstFrom } from "./burst";
 import { toast } from "./Toaster";
 import { useGifterName } from "./useGifterName";
 
 const PRIORITY_LABEL = ["", "Era giro", "Quer muito", "SONHA COM ISTO"];
+
+/** "Avó Rosa", "Avó Rosa e Tio Zé", "A, B e C", "A, B e mais 2". */
+function joinNames(names: string[]) {
+  if (names.length <= 3) {
+    return names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`;
+  }
+  return `${names.slice(0, 2).join(", ")} e mais ${names.length - 2}`;
+}
 
 export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
   const [gifter, setGifter] = useGifterName();
@@ -19,6 +27,9 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
 
   const claimed = item.claim;
   const isMine = !!claimed && !!gifter && claimed.name.toLowerCase() === gifter.toLowerCase();
+  const contributorNames = item.contributors.map((c) => c.name);
+  const isContributing =
+    !!gifter.trim() && contributorNames.some((n) => n.toLowerCase() === gifter.trim().toLowerCase());
 
   function startClaim() {
     setError(null);
@@ -30,11 +41,11 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
     e.preventDefault();
     const name = draft.trim();
     if (!name) {
-      setError("Quem é que oferece?");
+      setError(item.shared ? "Quem é que contribui?" : "Quem é que oferece?");
       return;
     }
     startTransition(async () => {
-      const res = await claimItem({ itemId: item.id, name });
+      const res = await (item.shared ? contribute : claimItem)({ itemId: item.id, name });
       if (res.ok) {
         setGifter(name);
         setMode("idle");
@@ -53,6 +64,15 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
     if (!window.confirm(msg)) return;
     startTransition(async () => {
       const res = await unclaimItem({ itemId: item.id, name: gifter || undefined });
+      if (res.ok) {
+        if (res.message) toast(res.message);
+      } else toast(res.error, "error");
+    });
+  }
+
+  function stopContributing() {
+    startTransition(async () => {
+      const res = await uncontribute({ itemId: item.id, name: gifter });
       if (res.ok) {
         if (res.message) toast(res.message);
       } else toast(res.error, "error");
@@ -113,11 +133,39 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
       </div>
 
       <div className="relative z-[1] border-t-2 border-dashed border-ink/15 bg-white/60 p-4">
-        {item.shared ? (
+        {item.shared && isContributing ? (
           // Same size as the offer button, including its 5px "3D" edge, so footers line up across the grid.
-          <p className="w-full rounded-xl bg-pine/10 px-4 py-3 text-center text-lg font-extrabold text-pine shadow-[0_5px_0_rgb(0_0_0/0.08)]">
-            💝 Todos podem contribuir!
-          </p>
+          <div
+            className="flex w-full items-center justify-between gap-2 rounded-xl bg-pine/10 px-4 py-3 text-lg font-extrabold text-pine shadow-[0_5px_0_rgb(0_0_0/0.08)]"
+            title={`Vão contribuir: ${joinNames(contributorNames)}`}
+          >
+            <span className="truncate">💝 Estás a contribuir!</span>
+            <button
+              type="button"
+              onClick={stopContributing}
+              disabled={pending}
+              className="shrink-0 text-xs font-semibold text-ink/60 underline underline-offset-2 hover:text-holly disabled:opacity-50"
+            >
+              {pending ? "…" : "Afinal não"}
+            </button>
+          </div>
+        ) : item.shared && mode !== "naming" ? (
+          // Two small lines in the offer button's height (py-1.5 + 16px + 24px = py-3 + 28px), so footers line up.
+          <button
+            type="button"
+            onClick={startClaim}
+            title={contributorNames.length ? `Vão contribuir: ${joinNames(contributorNames)}` : undefined}
+            className="flex w-full flex-col items-center rounded-xl bg-pine px-4 py-1.5 text-white shadow-[0_5px_0_#08301e] transition active:translate-y-1 active:shadow-[0_1px_0_#08301e] hover:bg-pine-2"
+          >
+            <span className="w-full truncate text-xs leading-4 font-bold text-white/85">
+              {contributorNames.length
+                ? `💝 ${joinNames(contributorNames)} ${contributorNames.length === 1 ? "vai" : "vão"} contribuir`
+                : "💝 Sê o primeiro a contribuir!"}
+            </span>
+            <span className="text-base leading-6 font-extrabold">
+              {contributorNames.length ? "Eu também contribuo!" : "Eu contribuo!"}
+            </span>
+          </button>
         ) : claimed ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="stamp">{isMine ? "🎅 És tu que ofereces!" : `🎅 Oferta de ${claimed.name}`}</span>
@@ -133,7 +181,7 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
         ) : mode === "naming" ? (
           <form onSubmit={submitClaim} className="flex flex-col gap-2">
             <label className="text-sm font-bold text-pine" htmlFor={`name-${item.id}`}>
-              Quem é que oferece?
+              {item.shared ? "Quem é que contribui?" : "Quem é que oferece?"}
             </label>
             <div className="flex gap-2">
               <input
@@ -150,7 +198,7 @@ export function ItemCard({ item, kidName }: { item: Item; kidName: string }) {
                 disabled={pending}
                 className="rounded-xl bg-holly px-4 py-2 font-extrabold text-white shadow-md transition hover:bg-holly-2 disabled:opacity-60"
               >
-                {pending ? "🦌💨" : "Reservar!"}
+                {pending ? "🦌💨" : item.shared ? "Contribuir!" : "Reservar!"}
               </button>
             </div>
             <button
