@@ -13,6 +13,8 @@ export type Kid = {
 
 export type Claim = { claimId: string; name: string; at: string };
 
+export type Contributor = { name: string; at: string };
+
 export type Item = {
   id: string;
   kid: string; // kid slug
@@ -25,6 +27,8 @@ export type Item = {
   /** Anyone can chip in (e.g. a donation), so nobody claims it. */
   shared: boolean;
   claim: Claim | null;
+  /** Who said they're chipping in on a shared present, in the order they joined. */
+  contributors: Contributor[];
 };
 
 export type FamilyData = { kids: Kid[]; items: Item[] };
@@ -116,6 +120,31 @@ function resolveClaims(rows: Record<string, string>[]) {
   return current;
 }
 
+/**
+ * Replays "contribute"/"uncontribute" rows from the same Claims log into the list of
+ * contributors per item. Names are matched trimmed and case-insensitively; the first
+ * spelling is kept. Claim/unclaim rows are ignored here.
+ */
+function resolveContributors(rows: Record<string, string>[]) {
+  const current = new Map<string, Contributor[]>();
+  for (const r of rows) {
+    const itemId = r.item_id;
+    const name = (r.name ?? "").trim();
+    if (!itemId || !name) continue;
+    const action = (r.action || "").toLowerCase();
+    if (action !== "contribute" && action !== "uncontribute") continue;
+    const key = name.toLowerCase();
+    const list = current.get(itemId) ?? [];
+    const listed = list.some((c) => c.name.toLowerCase() === key);
+    if (action === "contribute" && !listed) {
+      current.set(itemId, [...list, { name, at: r.at }]);
+    } else if (action === "uncontribute" && listed) {
+      current.set(itemId, list.filter((c) => c.name.toLowerCase() !== key));
+    }
+  }
+  return current;
+}
+
 /** Uncached read of a family's spreadsheet. Use for mutations. */
 export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
   const tabs = await readTabs(sheetId, [TABS.kids, TABS.items, TABS.claims]);
@@ -142,7 +171,9 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
   }
 
   const itemValues = await backfillItemIds(sheetId, tabs[TABS.items]);
-  const claims = resolveClaims(rowsToObjects(tabs[TABS.claims]));
+  const claimRows = rowsToObjects(tabs[TABS.claims]);
+  const claims = resolveClaims(claimRows);
+  const contributors = resolveContributors(claimRows);
 
   const items: Item[] = rowsToObjects(itemValues)
     .filter((r) => r.title && r.id && !isTruthy(col(r, "hidden")))
@@ -163,6 +194,7 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
         shared,
         // Claims made before the present was marked shared no longer count.
         claim: shared ? null : (claims.get(r.id) ?? null),
+        contributors: shared ? (contributors.get(r.id) ?? []) : [],
       };
     });
 
@@ -179,7 +211,7 @@ export function loadFamily(sheetId: string): Promise<FamilyData> {
 
 export async function appendClaim(
   sheetId: string,
-  claim: { claimId: string; itemId: string; name: string; action: "claim" | "unclaim" },
+  claim: { claimId: string; itemId: string; name: string; action: "claim" | "unclaim" | "contribute" | "uncontribute" },
 ) {
   await appendRow(
     sheetId,

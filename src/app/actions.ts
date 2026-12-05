@@ -86,3 +86,42 @@ export async function unclaimItem(input: { itemId: string; name?: string }): Pro
   revalidateTag(familyTag(family.sheetId), { expire: 0 });
   return { ok: true, message: "De volta à lista ✨" };
 }
+
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+export async function contribute(input: { itemId: string; name: string }): Promise<ActionResult> {
+  const family = await requireFamily();
+  const parsed = claimSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
+  const { itemId, name } = parsed.data;
+
+  const current = await loadFamilyFresh(family.sheetId);
+  const item = current.items.find((i) => i.id === itemId);
+  if (!item) return { ok: false, error: "Essa prenda desapareceu da lista 👻" };
+  if (!item.shared) return { ok: false, error: "Esta é para uma pessoa só oferecer, não dá para contribuir 🎅" };
+  if (item.contributors.some((c) => sameName(c.name, name))) {
+    revalidateTag(familyTag(family.sheetId), { expire: 0 });
+    return { ok: true, message: `Já estavas na lista, ${name}! Os duendes não se esquecem 💝` };
+  }
+
+  await appendClaim(family.sheetId, { claimId: randomUUID(), itemId, name, action: "contribute" });
+  revalidateTag(familyTag(family.sheetId), { expire: 0 });
+  return { ok: true, message: `Boa, ${name}! Contamos contigo para ${item.title} 💝` };
+}
+
+export async function uncontribute(input: { itemId: string; name: string }): Promise<ActionResult> {
+  const family = await requireFamily();
+  const parsed = claimSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Algo correu mal" };
+  const { itemId, name } = parsed.data;
+
+  const current = await loadFamilyFresh(family.sheetId);
+  const item = current.items.find((i) => i.id === itemId);
+  if (!item?.shared || !item.contributors.some((c) => sameName(c.name, name))) {
+    revalidateTag(familyTag(family.sheetId), { expire: 0 });
+    return { ok: true };
+  }
+  await appendClaim(family.sheetId, { claimId: randomUUID(), itemId, name, action: "uncontribute" });
+  revalidateTag(familyTag(family.sheetId), { expire: 0 });
+  return { ok: true, message: "Sem stress, fica para a próxima ✨" };
+}
