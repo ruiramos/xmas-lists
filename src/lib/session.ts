@@ -8,7 +8,8 @@ import { findFamilyBySheetId, type Family } from "./tenants";
 const COOKIE = "xmas_session";
 const MAX_AGE = 60 * 60 * 24 * 120; // ~4 months, comfortably past Christmas
 
-type Payload = { sheetId: string };
+/** Cookies from before kid view have no kidView; those are grown-ups. */
+type Payload = { sheetId: string; kidView?: boolean };
 
 function sign(data: string) {
   return createHmac("sha256", env.sessionSecret).update(data).digest("base64url");
@@ -34,7 +35,7 @@ function decode(value: string | undefined): Payload | null {
 }
 
 export async function startSession(family: Family) {
-  (await cookies()).set(COOKIE, encode({ sheetId: family.sheetId }), {
+  (await cookies()).set(COOKIE, encode({ sheetId: family.sheetId, kidView: family.kidView }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -51,7 +52,7 @@ export async function endSession() {
 export async function getFamily(): Promise<Family | null> {
   const payload = decode((await cookies()).get(COOKIE)?.value);
   if (!payload) return null;
-  return findFamilyBySheetId(payload.sheetId);
+  return findFamilyBySheetId(payload.sheetId, payload.kidView === true);
 }
 
 export async function requireFamily(): Promise<Family> {

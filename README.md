@@ -8,6 +8,12 @@ claim a present by putting their name on it. Data lives in Google Sheets; each f
 - **`FAMILIES` env var** maps passphrases to spreadsheets: `"jingle bells=<sheet id or url>; snowman=<...>"`.
   The spreadsheet's title is shown as the family name.
 - Enter the passphrase on `/`, or share a magic link: `/join/jingle-bells`.
+- **Kid passphrases** give a spoiler-free view for the kids themselves. Prefix an entry with `kids:`:
+  `"jingle bells=<id>; kids:estrelinha=<id>"`. Kids type `estrelinha` (no prefix) or use `/join/estrelinha`
+  and see the same lists, but with no hint of what's been claimed or by whom: no offer buttons, no progress bars,
+  one list per kid sorted by priority. Claims are removed on the server, so they're not in the page source either.
+  A sheet can have any number of grown-up and kid passphrases. Removing a sheet's last kid passphrase signs out
+  its kid sessions (and the same for grown-ups).
 - Each family spreadsheet has three tabs (headers are case-insensitive):
 
 | Tab      | Columns                                                       | Notes                                                                                   |
@@ -27,7 +33,8 @@ and the other person is told who beat them to it.
 4. `pnpm sheets:init <spreadsheet url> [--sample]` creates the tabs (and some example rows), or adds headers to empty ones.
 5. `pnpm dev`
 
-No credentials yet? `DEMO_MODE=1 pnpm dev` runs on fake in-memory data. Passphrase: `jingle bells`.
+No credentials yet? `DEMO_MODE=1 pnpm dev` runs on fake in-memory data. Passphrase: `jingle bells`
+(kid view: `rena`).
 
 ## Filling in images and prices from links
 

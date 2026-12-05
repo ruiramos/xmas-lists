@@ -3,7 +3,7 @@ import { HEADERS, TABS } from "./schema";
 
 /**
  * DEMO_MODE=1 swaps Google Sheets for an in-memory store so the app runs with no
- * credentials. Passphrase: "jingle bells". Data resets when the server restarts.
+ * credentials. Passphrase: "jingle bells" (kid view: "rena"). Data resets when the server restarts.
  */
 export const isDemo = () => process.env.DEMO_MODE === "1";
 

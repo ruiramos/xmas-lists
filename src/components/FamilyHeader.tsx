@@ -10,6 +10,11 @@ export function FamilyHeader({ family }: { family: Family }) {
         🎄 {family.name}
       </Link>
       <div className="flex items-center gap-4 text-sm text-snow/85">
+        {family.kidView && (
+          <span className="text-xs text-snow/60" title="Vista dos miúdos: sem spoilers">
+            🧝 modo miúdos
+          </span>
+        )}
         <Countdown />
         <form action={logout}>
           <button className="rounded-full border border-snow/25 px-3 py-1 text-xs text-snow/70 hover:border-snow/60 hover:text-snow">

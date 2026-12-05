@@ -27,6 +27,9 @@ export async function logout() {
   redirect("/");
 }
 
+// Kid view is look-but-don't-touch: reserving would also reveal what's already reserved.
+const KID_VIEW_ERROR = "Psst! Isto é trabalho para os duendes crescidos 🤫";
+
 const claimSchema = z.object({
   itemId: z.string().min(1).max(64),
   name: z.string().trim().min(1, "Diz-nos quem és!").max(40, "Esse nome é um bocadinho comprido"),
@@ -34,6 +37,7 @@ const claimSchema = z.object({
 
 export async function claimItem(input: { itemId: string; name: string }): Promise<ActionResult> {
   const family = await requireFamily();
+  if (family.kidView) return { ok: false, error: KID_VIEW_ERROR };
   const parsed = claimSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
   const { itemId, name } = parsed.data;
@@ -67,6 +71,7 @@ const unclaimSchema = z.object({
 
 export async function unclaimItem(input: { itemId: string; name?: string }): Promise<ActionResult> {
   const family = await requireFamily();
+  if (family.kidView) return { ok: false, error: KID_VIEW_ERROR };
   const parsed = unclaimSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Algo correu mal" };
   const { itemId, name } = parsed.data;
