@@ -4,28 +4,11 @@ import Link from "next/link";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { unclaimItem, uncontribute } from "@/app/actions";
 import type { Item, Kid } from "@/lib/data";
+import { euroCents, formatEuros } from "@/lib/money";
 import { toast } from "./Toaster";
 import { useGifterName } from "./useGifterName";
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-/**
- * Prices reach us already formatted by data.ts: bare numbers become pt-PT euros ("20 €",
- * "12,50 €", "1234 €"). Returns cents, or null for anything else ("£15", "20-30", "").
- */
-function euroCents(price: string): number | null {
-  const compact = price.replace(/\s/g, ""); // includes the (narrow) no-break spaces Intl uses
-  const m = /^€?(\d+)(?:[,.](\d{1,2}))?€?$/.exec(compact);
-  if (!m || !compact.includes("€")) return null;
-  return Number(m[1]) * 100 + Number((m[2] ?? "0").padEnd(2, "0"));
-}
-
-const formatEuros = (cents: number) =>
-  new Intl.NumberFormat("pt-PT", {
-    style: "currency",
-    currency: "EUR",
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  }).format(cents / 100);
 
 // The name lives in localStorage, so wait for hydration instead of flashing the name form.
 const useHydrated = () =>

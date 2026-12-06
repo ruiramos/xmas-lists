@@ -29,6 +29,8 @@ export type Item = {
   claim: Claim | null;
   /** Who said they're chipping in on a shared present, in the order they joined. */
   contributors: Contributor[];
+  /** When anyone last claimed, unclaimed or chipped in on it (ISO time), or "" if never. */
+  changedAt: string;
 };
 
 export type FamilyData = { kids: Kid[]; items: Item[] };
@@ -174,6 +176,8 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
   const claimRows = rowsToObjects(tabs[TABS.claims]);
   const claims = resolveClaims(claimRows);
   const contributors = resolveContributors(claimRows);
+  const changedAt = new Map<string, string>();
+  for (const r of claimRows) if (r.item_id && r.at) changedAt.set(r.item_id, r.at);
 
   const items: Item[] = rowsToObjects(itemValues)
     .filter((r) => r.title && r.id && !isTruthy(col(r, "hidden")))
@@ -195,6 +199,7 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
         // Claims made before the present was marked shared no longer count.
         claim: shared ? null : (claims.get(r.id) ?? null),
         contributors: shared ? (contributors.get(r.id) ?? []) : [],
+        changedAt: changedAt.get(r.id) ?? "",
       };
     });
 
@@ -207,7 +212,7 @@ export async function loadFamilyFresh(sheetId: string): Promise<FamilyData> {
  */
 export function forViewer(data: FamilyData, viewer: { kidView: boolean }): FamilyData {
   if (!viewer.kidView) return data;
-  return { ...data, items: data.items.map((item) => ({ ...item, claim: null, contributors: [] })) };
+  return { ...data, items: data.items.map((item) => ({ ...item, claim: null, contributors: [], changedAt: "" })) };
 }
 
 /** Cached read for rendering pages. Busted on every claim/unclaim. */

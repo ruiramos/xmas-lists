@@ -17,6 +17,10 @@ claim a present by putting their name on it. Data lives in Google Sheets; each f
 - **As minhas prendas** (`/minhas-prendas`, linked in the header) is a shopping list for whoever's browsing: the
   presents claimed under the name remembered in their browser, grouped by kid with a euro total, plus the shared
   presents they chip in to. Grown-ups only.
+- **Resumo** (`/resumo`, linked in the header) is the overview: every kid's presents in one table with price, status
+  (free, claimed by whom, or shared with who's chipping in) and when it last changed. Filter by free or claimed.
+  It remembers your last visit in the browser and marks anything claimed, given back or chipped in since then as
+  "novo". Grown-ups only.
 - Open pages refresh themselves when the tab comes back into view and every 45s, so claims made by others show up.
 - Each family spreadsheet has three tabs (headers are case-insensitive):
 

@@ -17,12 +17,20 @@ export function FamilyHeader({ family }: { family: Family }) {
             🧝 modo miúdos
           </span>
         ) : (
-          <Link
-            href="/minhas-prendas"
-            className="rounded-full bg-gold/90 px-3 py-1 text-xs font-extrabold whitespace-nowrap text-ink shadow hover:bg-gold"
-          >
-            🎁 As minhas prendas
-          </Link>
+          <>
+            <Link
+              href="/resumo"
+              className="rounded-full border border-gold/60 px-3 py-1 text-xs font-extrabold whitespace-nowrap text-gold-2 hover:bg-gold/15"
+            >
+              📋 Resumo
+            </Link>
+            <Link
+              href="/minhas-prendas"
+              className="rounded-full bg-gold/90 px-3 py-1 text-xs font-extrabold whitespace-nowrap text-ink shadow hover:bg-gold"
+            >
+              🎁 As minhas prendas
+            </Link>
+          </>
         )}
         <Countdown />
         <form action={logout}>
